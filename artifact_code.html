@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>T2MED Team Toolkit</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM CDN -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel for JSX -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+
+        .font-mono {
+            font-family: 'JetBrains+Mono', monospace;
+        }
+
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Custom Animations */
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fade-in 0.6s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="bg-[#0A091A]">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // Destructure Lucide icons from the global object
+        const { 
+            Calendar, Flag, Users, Gavel, FileText, ChevronRight, ExternalLink, 
+            Download, Clock, MapPin, CheckCircle2, Info, Menu, X, Target, 
+            Lightbulb, BarChart3, Linkedin, Instagram, Globe, Phone, Layers, 
+            Coffee, CheckCircle, Zap, Utensils, Sparkles, MousePointer2, 
+            TrendingUp, ShieldCheck, Compass, Search, Presentation, 
+            AlertCircle, Calculator, ListChecks, Palette, Cpu, Boxes, 
+            Microscope, Stethoscope, Smartphone, UserCheck, Award, Crown, 
+            MessageSquare, Sparkle, CloudUpload, Layout, TableProperties, 
+            RefreshCcw, Loader2, Activity, PlayCircle, MessageCircle, Mail, 
+            Copy, Check, IdCard, Printer 
+        } = Lucide;
+
+        const App = () => {
+            const [activeTab, setActiveTab] = React.useState('schedule');
+            const [activeMilestone, setActiveMilestone] = React.useState(0);
+            const [isSidebarOpen, setIsSidebarOpen] = React.useState(true);
+            const [isHelpOpen, setIsHelpOpen] = React.useState(false);
+
+            const [showPractical, setShowPractical] = React.useState(true);
+            const [showMilestones, setShowMilestones] = React.useState(true);
+
+            const [boardData, setBoardData] = React.useState({});
+            const [isLoadingBoard, setIsLoadingBoard] = React.useState(true);
+            const [lastSyncTime, setLastSyncTime] = React.useState(null);
+            const [boardError, setBoardError] = React.useState(false);
+
+            const colors = {
+                purple: '#9869EE',
+                deepPurple: '#0A091A', 
+                blueGrey: '#224158',
+                white: '#FFFFFF',
+                mint: '#98FFD8',
+                checkpointRed: '#FCA5A5', 
+                milestoneGreen: '#A7F3D0',
+                meal: '#818CF8',
+                deliverableBlue: '#38BDF8'
+            };
+
+            const fetchBoardData = async () => {
+                try {
+                    setBoardError(false);
+                    const csvUrl = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSBOAn6aCdVhu0WKhISKlKUPeL27JG0GHLwafo65noPNxETb3zG5tWcCdjrVJDGR1S0njEj_wZ3DDd3/pub?output=csv";
+                    const response = await fetch(csvUrl);
+                    const text = await response.text();
+                    
+                    const rows = text.split('\n').map(row => {
+                        return row.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/).map(cell => cell.replace(/^"|"$/g, '').trim());
+                    });
+
+                    if (rows.length > 0) {
+                        const headers = rows[0];
+                        const newData = {};
+                        headers.forEach(header => { if (header) newData[header] = []; });
+                        for (let i = 1; i < rows.length; i++) {
+                            const row = rows[i];
+                            row.forEach((cellText, colIdx) => {
+                                const header = headers[colIdx];
+                                if (cellText && header && newData[header] !== undefined) {
+                                    newData[header].push(cellText);
+                                }
+                            });
+                        }
+                        setBoardData(newData);
+                    }
+                    setIsLoadingBoard(false);
+                    setLastSyncTime(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+                } catch (err) {
+                    setBoardError(true);
+                    setIsLoadingBoard(false);
+                }
+            };
+
+            React.useEffect(() => {
+                fetchBoardData();
+                const interval = setInterval(fetchBoardData, 30000);
+                return () => clearInterval(interval);
+            }, []);
+
+            const T2MedLogo = ({ size = "w-24 h-24" }) => (
+                <div className={`${size} rounded-full overflow-hidden flex items-center justify-center bg-[#0A091A] border-2 border-[#9869EE]/30 shadow-[0_0_25px_rgba(152,105,238,0.35)]`}>
+                    <img 
+                        src="https://i.ibb.co/N2FCsk7V/T2-MED-1.png" 
+                        alt="T2MED Logo" 
+                        className="w-full h-full object-contain transform scale-110" 
+                    />
+                </div>
+            );
+
+            const menuItems = [
+                { id: 'schedule', label: 'Schedule', icon: <Calendar /> },
+                { id: 'milestones', label: 'Milestones', icon: <Flag /> },
+                { id: 'teams', label: 'Teams Board', icon: <TableProperties /> },
+                { id: 'judging', label: 'Judging', icon: <Gavel /> },
+                { id: 'deliverables', label: 'Deliverables', icon: <FileText /> },
+            ];
+
+            const tracks = [
+                { name: "Screen&Detect", contact: "Ella", phone: "0542562301" },
+                { name: "The Future O.R.", contact: "Mahmud", phone: "050-409-5223" },
+                { name: "Extreme Clinical Care", contact: "Shahaf", phone: "052-727-6651" },
+                { name: "Health Operations & System Management", contact: "Lior", phone: "054-445-8626" },
+            ];
+
+            const rawSchedule = {
+                "Wed 06.05": {
+                    practical: [
+                        { time: "16:00", event: "Reception", icon: <Coffee /> },
+                        { time: "17:00", event: "Opening Remarks", icon: <Layers /> },
+                        { time: "18:00", event: "Pitch Workshop", icon: <Target /> },
+                        { time: "19:30", event: "Dinner", type: "meal", icon: <Utensils /> },
+                        { time: "21:30", event: "Late Night Snacks", type: "meal", icon: <Coffee /> },
+                    ],
+                    academic: [
+                        { time: "19:00", event: "Start work: Need Exploration", isCheckpoint: false, icon: <Search /> },
+                    ]
+                },
+                "Thu 07.05": {
+                    practical: [
+                        { time: "08:00", event: "Breakfast", type: "meal", icon: <Utensils /> },
+                        { time: "10:00", event: "Base44 Lecture", icon: <FileText /> },
+                        { time: "12:45", event: "Lunch", type: "meal", icon: <Utensils /> },
+                        { time: "14:15", event: "Yoga Break @ PURE Studio", icon: <Sparkles /> },
+                        { time: "18:00", event: "Dinner", type: "meal", icon: <Utensils /> },
+                        { time: "21:00", event: "Happy Hour", icon: <Coffee /> },
+                        { time: "22:30", event: "Late Night Snacks", type: "meal", icon: <Utensils /> },
+                    ],
+                    academic: [
+                        { time: "08:00", event: "Need Exploration", isCheckpoint: true, icon: <Search /> },
+                        { time: "08:00", event: "Ideation: Blue Sky", isCheckpoint: false, icon: <Lightbulb /> },
+                        { time: "11:00", event: "Ideation: Prototyping", isCheckpoint: false, icon: <Cpu /> },
+                        { time: "14:00", event: "Status Checkpoint", isCheckpoint: true, icon: <Activity /> },
+                        { time: "18:00", event: "POC & Strategic Planning", isCheckpoint: false, icon: <ShieldCheck /> },
+                        { time: "21:00", event: "Deliverables Prep", isCheckpoint: false, icon: <Palette /> },
+                        { time: "22:00", event: "Submit Link", isCheckpoint: true, icon: <ExternalLink /> },
+                    ]
+                },
+                "Fri 08.05": {
+                    practical: [
+                        { time: "08:00", event: "Breakfast", type: "meal", icon: <Utensils /> },
+                        { time: "09:15", event: "Voting is open", icon: <Sparkles /> },
+                        { time: "10:15", event: "Preliminary Rounds", icon: <Gavel /> },
+                        { time: "11:30", event: "Lunch", type: "meal", icon: <Utensils /> },
+                        { time: "11:50", event: "Finalists & Voting closed", icon: <Award /> },
+                        { time: "12:00", event: "Grand Finale", icon: <Target /> },
+                        { time: "13:00", event: "Closing Ceremony", icon: <CheckCircle /> },
+                        { time: "14:00", event: "Event Wrapped", icon: <Flag /> },
+                    ],
+                    academic: [
+                        { time: "09:15", event: "Final Deadline", isCheckpoint: true, icon: <Flag /> },
+                    ]
+                }
+            };
+
+            const renderSchedule = () => (
+                <div className="space-y-12 animate-fade-in pb-20">
+                    <div className="pt-8 border-b border-[#9869EE]/20 pb-12 text-center lg:text-left relative overflow-hidden">
+                        <div className="absolute -top-10 -left-10 w-56 h-56 bg-[#9869EE]/20 blur-[90px] rounded-full"></div>
+                        <h2 className="text-7xl font-bold mb-6 tracking-tight text-white">
+                            Welcome, <span style={{ color: colors.purple }}>Innovators.</span>
+                        </h2>
+                        <p className="text-2xl text-white/70 max-w-5xl leading-relaxed mx-auto lg:mx-0">
+                            Your roadmap to clinical innovation starts here. Explore the schedule below and let’s get to work!
+                        </p>
+                    </div>
+
+                    <div className="relative p-8 rounded-[3rem] bg-white/5 border border-white/10 backdrop-blur-3xl shadow-2xl">
+                        <div className="absolute -top-4 left-12 px-4 py-1.5 bg-[#9869EE] rounded-full flex items-center gap-2 shadow-lg">
+                            <MousePointer2 size={16} className="text-white animate-bounce" />
+                            <span className="text-xs font-bold text-white uppercase tracking-widest">Layer Control</span>
+                        </div>
+                        
+                        <div className="flex flex-wrap items-center gap-6">
+                            <button onClick={() => setShowPractical(!showPractical)} className={`group flex items-center gap-4 px-6 py-3 rounded-2xl transition-all border-2 ${showPractical ? 'border-[#98FFD8] bg-[#98FFD8]/10 text-[#98FFD8]' : 'border-white/5 bg-white/5 text-gray-500'}`}>
+                                <div className={`w-3 h-3 rounded-full transition-transform group-hover:scale-125 ${showPractical ? 'bg-[#98FFD8] shadow-[0_0_12px_#98FFD8]' : 'bg-gray-700'}`}></div>
+                                <span className="text-base font-bold uppercase tracking-widest">Logistics</span>
+                            </button>
+                            <button onClick={() => setShowMilestones(!showMilestones)} className={`group flex items-center gap-4 px-6 py-3 rounded-2xl transition-all border-2 ${showMilestones ? 'border-emerald-400 bg-emerald-400/10 text-emerald-400' : 'border-white/5 bg-white/5 text-gray-500'}`}>
+                                <div className={`w-3 h-3 rounded-full transition-transform group-hover:scale-125 ${showMilestones ? 'bg-emerald-400 shadow-[0_0_12px_#34d399]' : 'bg-gray-700'}`}></div>
+                                <span className="text-base font-bold uppercase tracking-widest">Milestones</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="grid lg:grid-cols-3 gap-10">
+                        {Object.entries(rawSchedule).map(([dayLabel, dayData]) => {
+                            const combinedEvents = [
+                                ...(showPractical ? dayData.practical.map(p => ({ ...p, category: 'practical' })) : []),
+                                ...(showMilestones ? dayData.academic.map(a => ({ ...a, category: 'academic' })) : [])
+                            ].sort((a, b) => a.time.localeCompare(b.time));
+                            return (
+                                <div key={dayLabel} className="flex flex-col">
+                                    <div className="mb-6 flex items-center justify-between px-2">
+                                        <h3 className="font-bold text-4xl tracking-tight text-white">{dayLabel}</h3>
+                                        <div className="h-px flex-1 bg-gradient-to-r from-[#9869EE]/40 to-transparent ml-6"></div>
+                                    </div>
+                                    <div className="space-y-5">
+                                        {combinedEvents.length === 0 ? (
+                                            <div className="h-40 rounded-[2.5rem] border border-dashed border-white/10 flex flex-col items-center justify-center text-gray-600">
+                                                <Layers size={40} className="mb-4 opacity-20" /><span className="text-sm uppercase tracking-[0.2em] font-bold">All layers hidden</span>
+                                            </div>
+                                        ) : (
+                                            combinedEvents.map((item, idx) => (
+                                                <div key={idx} className={`group relative flex flex-row items-center gap-6 p-6 rounded-[2rem] border-l-4 transition-all duration-300 hover:-translate-y-1 ${item.isCheckpoint ? 'border-l-pink-400 bg-pink-400/5 border border-pink-400/10' : item.type === 'meal' ? 'border-l-indigo-400 bg-indigo-400/5 border border-indigo-400/10' : item.category === 'practical' ? 'border-l-[#98FFD8] bg-white/5 border border-white/5' : 'border-l-emerald-400 bg-emerald-400/5 border border-emerald-400/10'}`}>
+                                                    <div className="flex flex-col items-center min-w-[70px]"><span className={`font-mono text-xl font-bold leading-none ${item.isCheckpoint ? 'text-pink-300' : (item.category === 'practical' ? 'text-[#98FFD8]' : 'text-emerald-300')}`}>{item.time}</span></div>
+                                                    <div className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 shadow-lg ${item.isCheckpoint ? 'bg-pink-400 text-white' : item.type === 'meal' ? 'bg-indigo-500 text-white' : item.category === 'practical' ? 'bg-white/10 text-[#98FFD8]' : 'bg-emerald-500 text-[#0A091A]'}`}>{React.cloneElement(item.icon || <Flag />, { size: 28 })}</div>
+                                                    <div className={`flex flex-col flex-1 min-w-0 ${item.isCheckpoint ? 'pr-24' : ''}`}><p className={`text-lg font-semibold tracking-tight truncate leading-snug ${item.isCheckpoint ? 'text-white' : 'text-gray-100'}`}>{item.event}</p><span className="text-xs font-bold uppercase opacity-50 tracking-widest mt-1">{item.category === 'practical' ? 'Logistics' : 'Milestones'}</span></div>
+                                                    {item.isCheckpoint && <div className="absolute top-1/2 -translate-y-1/2 right-6"><span className="text-[10px] font-bold uppercase px-3 py-1 bg-pink-400 text-white rounded-full tracking-tighter whitespace-nowrap">Required</span></div>}
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+
+            const renderMilestones = () => {
+                const phases = [
+                    { id: 0, title: "Need Exploring", color: "#FFFFFF", textColor: "#0A091A", icon: <Search size={24} />, content: ( <div className="space-y-12"> <div className="p-10 bg-[#9869EE]/10 border border-[#9869EE]/30 rounded-[2.5rem] flex items-start gap-8"> <AlertCircle size={40} className="text-[#9869EE] shrink-0 mt-1" /> <div> <h4 className="font-bold text-white text-2xl mb-4">Goal: Finalize Need & Market Potential</h4> <div className="text-white/70 text-lg leading-relaxed space-y-3"> <p><strong>Task:</strong> Present slides summarizing your problem and findings (per the worksheet).</p> <p><strong>Focus:</strong> Prioritize clear problem-understanding over slide design.</p> <p><strong>Approval:</strong> You must get Track Head sign-off before moving to the next milestone.</p> <p><strong>Early Finish:</strong> No jumping ahead without explicit permission.</p> </div> </div> </div> <div className="grid md:grid-cols-2 gap-10"> <div className="space-y-6"> <div className="flex items-center gap-4 text-[#9869EE]"> <Lightbulb size={32} /> <h5 className="font-bold uppercase tracking-widest text-sm">Need Statement</h5> </div> <p className="text-white/60 text-lg">Define your mission through research, personal experience, and clinical consultation.</p> <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 space-y-4"> <p className="text-sm font-bold text-[#98FFD8] uppercase tracking-tighter italic">The Results Formula:</p> <p className="text-xl font-medium text-white leading-relaxed"> "A way to <span className="text-[#9869EE] font-bold">[solve a problem]</span> in <span className="text-[#9869EE] font-bold">[a specific population]</span> in order to <span className="text-[#9869EE] font-bold">[achieve a desired outcome]</span>." </p> </div> </div> <div className="space-y-6"> <div className="flex items-center gap-4 text-[#9869EE]"> <Calculator size={32} /> <h5 className="font-bold uppercase tracking-widest text-sm">Market Potential (TAM)</h5> </div> <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10"> <p className="text-sm font-bold text-white/40 uppercase mb-4">TAM = Potential Users × Annual Revenue/User</p> <ul className="text-base space-y-4 text-white/60 font-medium"> <li>• Identify total patients, clinicians, or hospitals worldwide.</li> <li>• Estimate a reasonable annual price or "per-use" fee.</li> <li>• Demonstrate high financial potential even with small market shares.</li> </ul> </div> </div> </div> <div className="grid md:grid-cols-2 gap-10"> <div className="space-y-6"> <div className="flex items-center gap-4 text-[#9869EE]"> <ListChecks size={32} /> <h5 className="font-bold uppercase tracking-widest text-sm">Need Criteria</h5> </div> <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10"> <div className="grid grid-cols-2 gap-8"> <div> <p className="text-xs font-bold text-[#98FFD8] uppercase mb-4">Must Haves</p> <ul className="text-sm space-y-2 text-white/50"> <li>• Critical Efficacy</li> <li>• Essential Safety</li> <li>• Core Usability</li> </ul> </div> <div> <p className="text-xs font-bold text-white/30 uppercase mb-4">Nice to Have</p> <ul className="text-sm space-y-2 text-white/50"> <li>• Cost Reduction</li> <li>• Added Comfort</li> <li>• Integration</li> </ul> </div> </div> </div> </div> <div className="space-y-6"> <div className="flex items-center gap-4 text-[#9869EE]"> <TrendingUp size={32} /> <h5 className="font-bold uppercase tracking-widest text-sm">Gap = Opportunity</h5> </div> <p className="text-lg text-white/70 leading-relaxed font-medium"> What is the gap in the market compared to existing solutions? Does this gap represent a sustainable business opportunity? </p> </div> </div> <div className="pt-8 border-t border-white/10 flex flex-col md:flex-row items-center justify-between gap-6"> <div className="flex items-center gap-4 text-pink-400"> <Clock size={32} /> <span className="text-lg font-bold uppercase tracking-widest">Deadline: 08:00 (Thursday Checkpoint)</span> </div> <div className="px-8 py-3 bg-pink-400/20 border border-pink-400/40 rounded-full"> <p className="text-xs font-bold text-pink-300 uppercase tracking-[0.2em]">Validation Required</p> </div> </div> </div> ) },
+                    { id: 1, title: "Ideation: Blue Sky", color: "#9869EE", textColor: "#FFFFFF", icon: <Lightbulb size={24} />, content: ( <div className="space-y-12"> <div className="space-y-6"> <h4 className="text-3xl font-bold text-white">Concept Brainstorming</h4> <p className="text-xs font-bold text-red-500 uppercase tracking-widest -mt-4 mb-4">The recommended time for this milestone is 2 hours.</p> <p className="text-xl text-white/70 leading-relaxed"> Open your mind and think big. Use unconstrained creative exploration to imagine radical improvements for medical care. </p> </div> </div> ) },
+                    { id: 2, title: "Ideation: Prototyping", color: "#9869EE", textColor: "#FFFFFF", icon: <Cpu size={24} />, content: ( <div className="space-y-12"> <div className="p-10 bg-[#98FFD8]/5 border border-[#98FFD8]/20 rounded-[2.5rem]"> <h4 className="text-3xl font-bold text-white mb-6">Technique & Feasibility</h4> <p className="text-xl text-white/70 leading-relaxed"> Validation through action. Use every resource available to prove your technology is possible and effective. </p> </div> </div> ) },
+                    { id: 3, title: "POC: Strategy & Regulation", color: "#224158", textColor: "#FFFFFF", icon: <ShieldCheck size={24} />, content: ( <div className="space-y-12"> <h4 className="text-3xl font-bold text-white">The Business of Medicine</h4> <div className="grid md:grid-cols-2 gap-6"> {[ { label: "Business Model", desc: "How do you make this sustainable?" }, { label: "Intellectual Property", desc: "Patents, protection, and ownership." }, { label: "Regulation", desc: "FDA/CE Pathways and compliance." }, { label: "Reimbursement", desc: "Who pays? Insurers or Hospitals?" } ].map((item) => ( <div key={item.label} className="p-8 bg-white/5 rounded-3xl border-l-4 border-l-[#224158]"> <h5 className="text-xl font-bold text-white mb-1">{item.label}</h5> <p className="text-base text-white/50">{item.desc}</p> </div> ))} </div> </div> ) },
+                    { id: 4, title: "Deliverables Design", color: "#38BDF8", textColor: "#FFFFFF", icon: <Presentation size={24} />, content: ( <div className="space-y-12 pb-10"> <div className="grid lg:grid-cols-2 gap-10"> <div className="space-y-6"> <div className="flex items-center gap-4 text-[#38BDF8]"> <BarChart3 size={32} /> <h5 className="text-xl font-bold uppercase tracking-widest">Recommended Pitch Deck</h5> </div> <div className="bg-white/5 p-8 rounded-[2rem] border border-white/10 space-y-6"> {[ { title: "The Hook", text: "Strong opening. Personal story or shocking statistic." }, { title: "The Problem", text: "Precise clinical need and market gap." }, { title: "The Solution", text: "Show, don't just tell. Present the prototype." } ].map((step, i) => ( <div key={i} className="flex gap-4"> <span className="text-sm font-bold text-[#38BDF8] mt-1">{i+1}.</span> <div> <p className="text-lg font-bold text-white">{step.title}</p> <p className="text-base text-white/50">{step.text}</p> </div> </div> ))} </div> </div> </div> </div> ) },
+                ];
+
+                return (
+                    <div className="space-y-16 animate-fade-in pb-24">
+                        <div className="pt-8 border-b border-white/10 pb-12 text-center lg:text-left">
+                            <h2 className="text-7xl font-bold tracking-tight text-white">
+                                The <span style={{ color: colors.purple }}>Innovation</span> Journey.
+                            </h2>
+                        </div>
+                        
+                        <div className="relative py-20 px-12 bg-white/[0.02] rounded-[5rem] border border-white/5 overflow-hidden shadow-2xl">
+                            <div className="relative flex flex-col xl:flex-row items-center justify-between gap-12 max-w-[90rem] mx-auto min-h-[320px]">
+                                {phases.map((phase) => (
+                                    <div key={phase.id} className="flex flex-col items-center group w-52 relative">
+                                        <div className="w-48 h-48 flex items-center justify-center relative z-10 transition-transform duration-500 hover:scale-110">
+                                            <button 
+                                                onClick={() => setActiveMilestone(phase.id)}
+                                                className={`absolute inset-0 rotate-45 border-4 transition-all duration-500 flex items-center justify-center shadow-2xl ${activeMilestone === phase.id ? 'scale-110 z-20' : 'scale-100 grayscale-[0.5] opacity-60 hover:opacity-100 z-10'}`}
+                                                style={{ 
+                                                    backgroundColor: phase.color, 
+                                                    borderColor: activeMilestone === phase.id ? colors.purple : 'transparent'
+                                                }}
+                                            >
+                                                <div className="-rotate-45 text-center flex flex-col items-center justify-center">
+                                                    <div style={{ color: phase.textColor }}>{React.cloneElement(phase.icon, { size: 36 })}</div>
+                                                </div>
+                                            </button>
+                                        </div>
+                                        <div className="mt-16 text-center cursor-pointer w-64 h-20 flex items-center justify-center pointer-events-auto" onClick={() => setActiveMilestone(phase.id)}>
+                                            <h4 className={`text-2xl font-black uppercase tracking-tighter transition-colors leading-tight ${activeMilestone === phase.id ? 'text-white' : 'text-white/40 group-hover:text-white/70'}`}>
+                                                {phase.title}
+                                            </h4>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="grid lg:grid-cols-12 gap-12 items-start mt-12">
+                            <div className="lg:col-span-4 space-y-6">
+                                <div className="space-y-4">
+                                    {phases.map((p) => (
+                                        <button key={p.id} onClick={() => setActiveMilestone(p.id)} className={`w-full text-left p-8 rounded-[2.5rem] transition-all border-2 flex items-center justify-between ${activeMilestone === p.id ? 'bg-[#9869EE] border-[#9869EE] text-white shadow-xl translate-x-3' : 'bg-white/5 border-white/5 text-white/40 hover:bg-white/10'}`}>
+                                            <span className="font-bold text-xl tracking-tight">{p.title}</span>
+                                            {activeMilestone === p.id && <ChevronRight size={24} />}
+                                        </button>
+                                    ))}
+                                </div>
+
+                                <div className="space-y-4 pt-6 border-t border-white/10">
+                                    <div className="p-6 rounded-[2.5rem] bg-indigo-500/10 border border-indigo-400/30 backdrop-blur-md">
+                                        <div className="flex items-center gap-4 mb-3">
+                                            <div className="w-10 h-10 rounded-full bg-indigo-500 flex items-center justify-center"><MessageCircle size={20} className="text-white" /></div>
+                                            <h4 className="text-sm font-black text-white uppercase tracking-wider">Expert Mentors</h4>
+                                        </div>
+                                        <p className="text-sm text-indigo-100/70 leading-relaxed mb-4">Remember to use the mentors! Check schedules on the official website.</p>
+                                        <a href="https://t2med.netlify.app/" target="_blank" className="inline-block px-5 py-2.5 bg-white/10 hover:bg-white text-white hover:text-indigo-900 rounded-xl font-bold text-xs uppercase tracking-widest transition-all">Visit Website</a>
+                                    </div>
+
+                                    <div className="p-6 rounded-[2.5rem] bg-[#38BDF8]/10 border border-[#38BDF8]/30 backdrop-blur-md">
+                                        <div className="flex items-center gap-4 mb-3">
+                                            <div className="w-10 h-10 rounded-full bg-[#38BDF8] flex items-center justify-center"><Printer size={20} className="text-white" /></div>
+                                            <h4 className="text-sm font-black text-white uppercase tracking-wider">Print Support</h4>
+                                        </div>
+                                        <p className="text-sm text-white/70 leading-relaxed">Email materials to:</p>
+                                        <p className="text-base font-black text-[#38BDF8] mt-1 break-all select-all">mdredh@technion.ac.il</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div className="lg:col-span-8 bg-white/5 rounded-[4rem] border border-white/10 p-16 min-h-[550px] relative overflow-hidden backdrop-blur-xl">
+                                <div className="absolute top-0 right-0 p-16 opacity-5 scale-[2]">{phases[activeMilestone].icon}</div>
+                                <div className="relative z-10">
+                                    <div className="flex items-center gap-8 mb-12">
+                                        <div className="w-20 h-20 rounded-3xl flex items-center justify-center shadow-xl" style={{ backgroundColor: phases[activeMilestone].color, color: phases[activeMilestone].textColor }}>{React.cloneElement(phases[activeMilestone].icon, { size: 40 })}</div>
+                                        <div>
+                                            <span className="text-sm font-bold text-[#9869EE] uppercase tracking-[0.4em]">Module Detail</span>
+                                            <h3 className="text-5xl font-bold text-white tracking-tight leading-tight">{phases[activeMilestone].title}</h3>
+                                        </div>
+                                    </div>
+                                    {phases[activeMilestone].content}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                );
+            };
+
+            const renderTeamsBoard = () => {
+                const getTeamColor = (teamName) => {
+                    const match = teamName.match(/\d+/);
+                    if (!match) return 'bg-black/40 border-white/10';
+                    const num = parseInt(match[0]);
+                    if (num >= 1 && num <= 4) return 'bg-red-500/20 border-red-500/40';
+                    if (num >= 5 && num <= 8) return 'bg-green-500/20 border-green-500/40';
+                    if (num >= 9 && num <= 12) return 'bg-yellow-500/20 border-yellow-500/40';
+                    return 'bg-blue-500/20 border-blue-500/40';
+                };
+                const getStatusIndicator = (teamName) => {
+                    const match = teamName.match(/\d+/);
+                    const num = match ? parseInt(match[0]) : 0;
+                    if (num >= 1 && num <= 4) return 'bg-red-400';
+                    if (num >= 5 && num <= 8) return 'bg-green-400';
+                    if (num >= 9 && num <= 12) return 'bg-yellow-400';
+                    return 'bg-blue-400';
+                };
+
+                const columns = Object.keys(boardData);
+                return (
+                    <div className="space-y-12 animate-fade-in pb-20">
+                        <div className="pt-8 border-b border-[#9869EE]/20 pb-12 text-white">
+                            <h2 className="text-7xl font-bold tracking-tight">Teams Board.</h2>
+                        </div>
+                        <div className="flex flex-row gap-4 w-full items-stretch">
+                            {columns.map((columnHeader, index) => (
+                                <div key={index} className="flex-1 flex flex-col min-w-0">
+                                    <div className="p-4 bg-white/[0.03] border border-white/10 rounded-t-3xl border-b-0 text-center h-44 flex flex-col items-center justify-center">
+                                        <h4 className="text-xs font-black text-white uppercase text-center w-full mb-2 h-8 flex items-center justify-center">{columnHeader}</h4>
+                                        <div className="px-3 py-1 bg-white/5 rounded-full text-[10px] font-bold text-white/40">{boardData[columnHeader].length}</div>
+                                    </div>
+                                    <div className="flex-1 p-3 bg-white/[0.02] border border-white/10 rounded-b-3xl border-t-0 flex flex-col gap-3 min-h-[450px]">
+                                        {boardData[columnHeader].map((teamName, teamIdx) => (
+                                            <div key={teamIdx} className={`p-3 border rounded-2xl flex items-center gap-3 shadow-md ${getTeamColor(teamName)}`}>
+                                                <div className={`w-2 h-2 rounded-full shrink-0 ${getStatusIndicator(teamName)}`}></div>
+                                                <span className="text-[11px] font-black text-white/90 truncate uppercase">{teamName}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                );
+            };
+
+            const renderJudging = () => (
+                <div className="space-y-16 animate-fade-in pb-24">
+                    <div className="pt-8 border-b border-white/10 pb-12 text-white">
+                        <h2 className="text-7xl font-bold tracking-tight">Evaluation Process.</h2>
+                    </div>
+                    <div className="grid lg:grid-cols-3 gap-10">
+                        <div className="p-10 bg-white/[0.03] border border-white/10 rounded-[3rem] shadow-xl">
+                            <div className="w-16 h-16 bg-[#9869EE]/20 rounded-3xl flex items-center justify-center mb-8"><Layers size={32} className="text-[#9869EE]" /></div>
+                            <h3 className="text-2xl font-bold text-white mb-4">Phase 1: House Formation</h3>
+                            <p className="text-lg text-white/60 leading-relaxed font-medium">Track Heads first rank teams (1–4) by performance and potential. These teams are then randomly assigned to four mixed houses to ensure each group contains a representative from every track and rank level. This lottery system maintains fairness and prevents top teams from the same track from competing against each other before the finals.</p>
+                        </div>
+                        <div className="p-10 bg-white/[0.03] border border-white/10 rounded-[3rem] shadow-xl">
+                            <div className="w-16 h-16 bg-[#9869EE]/20 rounded-3xl flex items-center justify-center mb-8"><Users size={32} className="text-[#9869EE]" /></div>
+                            <h3 className="text-2xl font-bold text-white mb-4">Phase 2: Preliminaries</h3>
+                            <p className="text-lg text-white/60 leading-relaxed font-medium">Each team is scored on a scale of 0–100 based on ten strictly defined criteria to ensure objective grading. While teams present within their own tracks, they compete specifically against the others in their assigned house; the team with the highest cumulative score in each house advances to the finals.</p>
+                        </div>
+                        <div className="p-10 bg-[#9869EE]/5 border border-[#9869EE]/20 rounded-[3rem] shadow-xl">
+                            <div className="w-16 h-16 bg-[#9869EE] rounded-3xl flex items-center justify-center mb-8"><Crown size={32} className="text-white" /></div>
+                            <h3 className="text-2xl font-bold text-white mb-4">Phase 3: Grand Finale</h3>
+                            <p className="text-lg text-white/60 leading-relaxed font-medium">The four house winners will present public pitches on the main stage to determine the first, second, and third-place winners. Evaluation is conducted exclusively by a dedicated "Final Jury" using the same criteria and 100-point scoring system applied in the preliminary rounds.</p>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            const renderDeliverables = () => (
+                <div className="space-y-16 animate-fade-in pb-32">
+                    <div className="pt-8 border-b border-white/10 pb-12 text-white">
+                        <h2 className="text-7xl font-bold tracking-tight">Final Deliverables.</h2>
+                    </div>
+
+                    <div className="grid lg:grid-cols-2 gap-12">
+                        <div className="flex flex-col p-10 bg-white/[0.03] border border-white/10 rounded-[4rem] relative overflow-hidden group">
+                            <div className="absolute top-0 right-0 p-12 opacity-5 scale-150 group-hover:scale-110 transition-transform"><Globe size={192} /></div>
+                            <div className="relative z-10 flex-1">
+                                <div className="flex items-center justify-between mb-8">
+                                    <div className="w-20 h-20 rounded-3xl bg-[#9869EE]/20 flex items-center justify-center"><Layout size={40} className="text-[#9869EE]" /></div>
+                                    <div className="text-right">
+                                        <p className="text-xs font-bold text-pink-400 uppercase tracking-widest mb-1">Mandatory Checkpoint</p>
+                                        <div className="flex items-center gap-2 text-white justify-end"><Clock size={20} className="text-pink-400" /><span className="text-2xl font-mono font-bold">Thu 22:00</span></div>
+                                    </div>
+                                </div>
+                                <h3 className="text-4xl font-bold text-white mb-6 tracking-tight">Project Landing Page</h3>
+                                <div className="space-y-6">
+                                    <p className="text-xl text-white/70 leading-relaxed">Submit the public link to your project's landing page (built with Base44). You must include:</p>
+                                    <ul className="space-y-4">
+                                        <li className="flex items-center gap-4 text-white/80"><CheckCircle2 size={24} className="text-[#98FFD8]" /> <span>Abstract Hero Image/Visualization</span></li>
+                                        <li className="flex items-center gap-4 text-white/80"><CheckCircle2 size={24} className="text-[#98FFD8]" /> <span>Official Project Name</span></li>
+                                    </ul>
+                                    <div className="p-6 bg-indigo-500/10 border border-indigo-400/20 rounded-2xl mt-4">
+                                        <p className="text-base text-indigo-300 leading-relaxed"><strong>Pro Tip:</strong> You can continue refining content throughout the night, but the link must be submitted by 22:00. Edits are permitted until Friday 09:15 when the award voting begins.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="mt-4">
+                                <div className="p-5 bg-white/5 border border-white/10 rounded-3xl flex flex-col items-center gap-1.5 text-center">
+                                    <p className="text-xs font-black text-white/50 uppercase tracking-widest">Send project link to:</p>
+                                    <span className="text-lg font-black text-[#98FFD8] break-all select-all cursor-text">lior.romano@campus.technion.ac.il</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex flex-col p-10 bg-white/[0.03] border border-white/10 rounded-[4rem] relative overflow-hidden group">
+                            <div className="absolute top-0 right-0 p-12 opacity-5 scale-150"><Presentation size={192} /></div>
+                            <div className="relative z-10 flex-1">
+                                <div className="flex items-center justify-between mb-8">
+                                    <div className="w-20 h-20 rounded-3xl bg-[#38BDF8]/20 flex items-center justify-center"><Presentation size={40} className="text-[#38BDF8]" /></div>
+                                    <div className="text-right">
+                                        <p className="text-xs font-bold text-pink-400 uppercase tracking-widest mb-1">Final Submission</p>
+                                        <div className="flex items-center gap-2 text-white justify-end"><Clock size={20} className="text-pink-400" /><span className="text-2xl font-mono font-bold">Fri 09:15</span></div>
+                                    </div>
+                                </div>
+                                <h3 className="text-4xl font-bold text-white mb-6 tracking-tight">Grand Pitch Presentation</h3>
+                                <div className="space-y-4">
+                                    <div className="flex gap-4 p-5 bg-white/5 border border-white/10 rounded-2xl">
+                                        <IdCard size={32} className="text-[#38BDF8] shrink-0" />
+                                        <div><p className="text-lg font-bold text-white mb-1">Project Business Card:</p><p className="text-base text-white/50 leading-relaxed font-medium">Simple design presenting your project clearly for the ceremony slide.</p></div>
+                                    </div>
+                                    <div className="flex gap-4 p-5 bg-white/5 border border-white/10 rounded-2xl">
+                                        <AlertCircle size={32} className="text-[#38BDF8] shrink-0" />
+                                        <div><p className="text-lg font-bold text-white mb-1">Naming Convention Required:</p><p className="text-2xl font-mono text-[#38BDF8] font-bold">[Team_number]_ [ProjectName]</p></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="mt-auto space-y-4">
+                                <a href="https://drive.google.com/drive/folders/1dh-9xzwbEEuZUi4m3DYuJnrg6rTsRoLO?usp=drive_link" target="_blank" className="w-full flex items-center justify-center gap-4 py-6 bg-[#38BDF8] text-white rounded-[2rem] shadow-xl hover:scale-105 active:scale-95 transition-all font-bold text-xl uppercase tracking-widest">
+                                    <CloudUpload size={28} /> <span>Upload Pitch Deck</span> <ChevronRight size={24} />
+                                </a>
+                                <a href="https://drive.google.com/drive/folders/1xtUSEyoJNNZ7XEatC7nW0CkStGLh7PnJ?usp=drive_link" target="_blank" className="w-full flex items-center justify-center gap-4 py-6 bg-white/[0.05] border-2 border-white/10 text-white rounded-[2rem] shadow-xl hover:bg-white/[0.1] active:scale-95 transition-all font-bold text-xl uppercase tracking-widest">
+                                    <IdCard size={28} className="text-[#98FFD8]" /> <span>Upload Business Card</span> <ChevronRight size={24} className="opacity-30" />
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+
+            return (
+                <div className="min-h-screen flex text-white overflow-hidden bg-[#0A091A]">
+                    <div className="fixed inset-0 pointer-events-none z-0">
+                        <div className="absolute top-[-15%] right-[-10%] w-[900px] h-[900px] rounded-full blur-[220px] opacity-[0.12] bg-[#9869EE]"></div>
+                        <div className="absolute bottom-[-10%] left-[-5%] w-[800px] h-[800px] rounded-full blur-[200px] opacity-[0.1] bg-[#224158]"></div>
+                    </div>
+
+                    <aside className={`fixed inset-y-0 left-0 z-50 w-72 bg-black/80 backdrop-blur-xl border-r border-white/10 transition-transform duration-300 lg:translate-x-0 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+                        <div className="p-6 h-full flex flex-col overflow-y-auto hide-scrollbar">
+                            <div className="mb-8 flex flex-col items-start gap-4 shrink-0">
+                                <T2MedLogo size="w-16 h-16" />
+                                <div className="mt-1">
+                                    <span className="font-bold text-3xl tracking-tight block leading-none">T2MED</span>
+                                    <span className="text-xs font-bold text-[#9869EE] uppercase tracking-[0.25em] mt-2 block">Team Toolkit</span>
+                                </div>
+                            </div>
+                            <nav className="flex-1 space-y-2">
+                                {menuItems.map((item) => (
+                                    <button key={item.id} onClick={() => { setActiveTab(item.id); }} className={`w-full flex items-center justify-start gap-4 px-5 py-3.5 rounded-2xl text-base font-semibold transition-all text-left ${activeTab === item.id ? 'text-white bg-[#9869EE] shadow-[0_15px_35px_rgba(152,105,238,0.4)]' : 'text-gray-400 hover:bg-white/5 hover:text-white'}`}>
+                                        <div className="scale-90">{React.cloneElement(item.icon, { size: 24, className: activeTab === item.id ? 'text-white' : 'text-[#9869EE]' })}</div>{item.label}
+                                    </button>
+                                ))}
+                            </nav>
+                        </div>
+                    </aside>
+
+                    <main className={`flex-1 transition-all duration-300 min-h-screen relative overflow-y-auto z-10 ${isSidebarOpen ? 'lg:ml-72' : 'ml-0'}`}>
+                        <div className="p-8 md:p-10 border-b border-white/5 flex justify-between items-center bg-black/40 backdrop-blur-md sticky top-0 z-40">
+                            <div className="flex items-center gap-8">
+                                <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-4 bg-white/5 rounded-2xl lg:hidden"><Menu /></button>
+                                <div className="hidden lg:block text-2xl font-bold text-[#9869EE] opacity-80 uppercase tracking-[0.25em]">{activeTab}</div>
+                            </div>
+                            <a href="https://liorromano1.github.io/hackathon-teams-cards/projects.html" target="_blank" className="flex items-center gap-3 px-8 py-4 bg-[#9869EE] text-white rounded-[2rem] shadow-xl hover:scale-105 active:scale-95 transition-all font-bold text-lg uppercase tracking-widest group">
+                                <Sparkles size={24} className="group-hover:animate-pulse text-[#98FFD8]" /> <span>T2MED Showcase</span>
+                            </a>
+                        </div>
+
+                        <div className="p-10 md:p-16 max-w-[100rem] mx-auto">
+                            {activeTab === 'schedule' && renderSchedule()}
+                            {activeTab === 'milestones' && renderMilestones()}
+                            {activeTab === 'teams' && renderTeamsBoard()}
+                            {activeTab === 'judging' && renderJudging()}
+                            {activeTab === 'deliverables' && renderDeliverables()}
+                        </div>
+
+                        <div className="fixed bottom-12 right-12 z-50 group" onMouseEnter={() => setIsHelpOpen(true)} onMouseLeave={() => setIsHelpOpen(false)}>
+                            <div className={`absolute bottom-full right-0 mb-6 w-[22rem] bg-white rounded-[2.5rem] shadow-2xl transition-all duration-500 origin-bottom-right transform ${isHelpOpen ? 'scale-100 opacity-100 translate-y-0' : 'scale-90 opacity-0 translate-y-10 pointer-events-none'}`}>
+                                <div className="p-6 border-b border-gray-100 bg-[#0A091A] text-white rounded-t-[2.5rem]"><h4 className="text-sm font-bold uppercase tracking-[0.25em]">Support Terminal</h4></div>
+                                <div className="p-6 space-y-4 max-h-[400px] overflow-y-auto">
+                                    {tracks.map((track, idx) => (
+                                        <div key={idx} className="flex flex-col p-5 rounded-[1.5rem] bg-gray-50 border border-transparent hover:border-[#9869EE]/10 transition-all"><span className="text-xs font-bold text-gray-400 uppercase mb-2 tracking-[0.15em] leading-none">{track.name}</span><div className="flex items-center justify-between gap-3 mt-1"><span className="text-lg font-bold text-gray-900">{track.contact}</span><div className="flex items-center gap-2 text-[#9869EE]"><Phone size={16} /> <span className="text-lg font-mono font-bold tracking-tighter">{track.phone}</span></div></div></div>
+                                    ))}
+                                </div>
+                            </div>
+                            <button className="w-20 h-20 text-white rounded-full flex items-center justify-center shadow-2xl hover:scale-110 active:scale-95 transition-all bg-[#9869EE]"><Info size={40} /></button>
+                        </div>
+                    </main>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
